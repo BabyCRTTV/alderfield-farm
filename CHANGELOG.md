@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- Repainted all six crops as full, colorful isometric sprites with distinct seedlings, young plants, and ripe rows.
+- Framed the fields with richer soil, brighter pasture, orchard trees, and a red barn. The farm tools use a warm wood and cream palette.
+- Preserved farm saves and crop growth times across the art update.
+
 ## 0.2.0
 
 - Added an Android APK for 64-bit ARM phones, foldables, and tablets alongside the Windows release.

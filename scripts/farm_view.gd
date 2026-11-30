@@ -95,13 +95,13 @@ func _refresh_stage() -> void:
 	stage.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _load_art() -> void:
-	var names: Array[String] = ["barn", "crop_seedling", "crop_young"]
+	var names: Array[String] = ["barn", "crop_seedling", "crop_young", "crop_wheat_young"]
 	for group: String in state.catalog.by_group:
 		for item: Dictionary in state.catalog.by_group[group]:
 			var texture_name: String = "crop_" + item.art if group == "crops" else item.art
 			if texture_name != "path" and texture_name not in names:
 				names.append(texture_name)
-	for extra: String in ["pine", "linden"]:
+	for extra: String in ["pine", "linden", "hedge"]:
 		if extra not in names:
 			names.append(extra)
 	for texture_name: String in names:
@@ -146,12 +146,15 @@ func recenter() -> void:
 		return
 	surface_size = size
 	var width := float(state.data.size)
-	var base := minf((size.x - 38.0) / (width * FarmPaint.TILE.x + 225.0),
-		(size.y - 96.0) / (width * FarmPaint.TILE.y + 186.0))
+	var landscape := size.x >= size.y * 1.30
+	var side_room := 112.0 if landscape else 225.0
+	var vertical_room := 132.0 if landscape else 186.0
+	var base := minf((size.x - 38.0) / (width * FarmPaint.TILE.x + side_room),
+		(size.y - 96.0) / (width * FarmPaint.TILE.y + vertical_room))
 	scale_value = clampf(base, _minimum_zoom(), 1.26)
 	camera_is_centered = true
-	var middle := FarmPaint.iso(Vector2.ONE * (width - 1.0) * 0.50)
-	world_position = Vector2(size.x * 0.5, size.y * 0.51 + 23) - middle * scale_value
+	var middle := FarmPaint.iso(Vector2.ONE * ((width - 1.0) * 0.5 + (0.38 if landscape else 0.0)))
+	world_position = Vector2(size.x * 0.5, size.y * 0.51 + (12 if landscape else 23)) - middle * scale_value
 	_update_transform()
 
 func zoom(amount: float) -> void:

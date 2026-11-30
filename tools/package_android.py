@@ -22,7 +22,7 @@ RELEASE_ENV = "GODOT_ANDROID_KEYSTORE_RELEASE_"
 
 
 def export_settings(path, sdk, java):
-    path.parent.mkdir(parents=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         '[gd_resource type="EditorSettings" format=3]\n\n[resource]\n'
         + f'export/android/android_sdk_path = {json.dumps(sdk.as_posix())}\n'
@@ -104,6 +104,7 @@ def build(args):
             with (project / "project.godot").open("a", encoding="utf-8") as settings_file:
                 settings_file.write('\n[autoload]\n\nAndroidProbe="*res://android_probe.gd"\n')
         env = dict(os.environ, JAVA_HOME=str(args.java), XDG_CONFIG_HOME=str(temp / "config"), XDG_DATA_HOME=str(temp / "data"))
+        subprocess.run([args.godot, "--headless", "--editor", "--path", str(project), "--import"], env=env, check=True)
         settings = temp / "config/godot/editor_settings-4.7.tres"
         export_settings(settings, args.sdk, args.java)
         template = temp / "data/godot/export_templates" / ENGINE_VERSION / TEMPLATE
@@ -111,7 +112,6 @@ def build(args):
         shutil.copy2(args.template, template)
         set_signing_environment(env, args.java, temp, args.test_key)
         staged = temp / output.name
-        subprocess.run([args.godot, "--headless", "--editor", "--path", str(project), "--import", "--quit"], env=env, check=True)
         subprocess.run([args.godot, "--headless", "--path", str(project), "--export-release", "Android", str(staged)], env=env, check=True)
         verify(staged, args.sdk, env, args.abi, version)
         shutil.copy2(staged, output)

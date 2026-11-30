@@ -28,7 +28,7 @@
   "decor": [
     {"id":"flowers","name":"Wildflower bed","art":"flowers","cost":16,"level":1,"height":38},
     {"id":"fence","name":"Cedar fence","art":"fence","cost":8,"level":1,"height":30},
-    {"id":"linden","name":"Golden linden","art":"linden","cost":52,"level":1,"height":130},
+    {"id":"linden","name":"Golden linden","art":"linden","cost":52,"level":1,"height":104},
     {"id":"well","name":"Stone well","art":"well","cost":52,"level":1,"height":55},
     {"id":"coop","name":"Henhouse","art":"coop","cost":72,"level":2,"height":74},
     {"id":"pine","name":"Pine stand","art":"pine","cost":36,"level":1,"height":110},

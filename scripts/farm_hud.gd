@@ -9,15 +9,20 @@ signal appearance_changed
 signal panel_changed(open: bool)
 signal clear_confirmed
 
-const PANEL := Color("#21372d")
-const PANEL_LIFT := Color("#2f493b")
-const HOVER := Color("#3f5846")
-const HAIRLINE := Color("#72846a")
-const INK := Color("#fff0ce")
-const MUTED := Color("#ccdaa9")
-const GOLD := Color("#e9c381")
-const ACCENT := Color("#d5e1a6")
-const DARK_INK := Color("#243725")
+const PANEL := Color("#f1d7a2")
+const PANEL_LIFT := Color("#fff0cd")
+const HOVER := Color("#fff7dd")
+const HAIRLINE := Color("#986333")
+const INK := Color("#482c1b")
+const MUTED := Color("#6b472d")
+const GOLD := Color("#864b12")
+const ACCENT := Color("#ffd06a")
+const DARK_INK := Color("#382413")
+const TOOL_COLORS := {
+	"inspect": Color("#6f4927"), "till": Color("#904521"), "sow": Color("#35703c"),
+	"water": Color("#266e96"), "gather": Color("#9a5619"), "move": Color("#276a5c"),
+	"clear": Color("#a44336")
+}
 const TOOLS := {
 	"inspect": ["Inspect", "1", "Pick a tile or farm item to check it."],
 	"till": ["Till", "2", "Turn free pasture into a tilled plot."],
@@ -112,26 +117,28 @@ func _theme() -> Theme:
 		palette.set_color("font_hover_color", kind, INK)
 		palette.set_color("font_pressed_color", kind, DARK_INK)
 		palette.set_color("font_hover_pressed_color", kind, DARK_INK)
-		palette.set_color("font_disabled_color", kind, Color("#9aab94"))
-		palette.set_color("icon_normal_color", kind, Color("#f4d393"))
+		palette.set_color("font_disabled_color", kind, Color("#6b5741"))
+		palette.set_color("icon_normal_color", kind, INK)
 		palette.set_color("icon_hover_color", kind, INK)
 		palette.set_color("icon_pressed_color", kind, DARK_INK)
 		palette.set_constant("icon_max_width", kind, _size(17))
 		palette.set_stylebox("normal", kind, _box(PANEL_LIFT, HAIRLINE, 7, 10, 7))
-		palette.set_stylebox("hover", kind, _box(HOVER, ACCENT, 7, 10, 7))
-		palette.set_stylebox("pressed", kind, _box(ACCENT, Color("#eaf0b8"), 7, 10, 7))
-		palette.set_stylebox("disabled", kind, _box(PANEL.darkened(.12), Color("#4b5b4b"), 7, 10, 7))
+		palette.set_stylebox("hover", kind, _box(HOVER, HAIRLINE, 7, 10, 7))
+		palette.set_stylebox("pressed", kind, _box(ACCENT, GOLD, 7, 10, 7))
+		palette.set_stylebox("disabled", kind, _box(Color("#ddc49c"), Color("#b69266"), 7, 10, 7))
 		var outline := _box(Color.TRANSPARENT, GOLD, 7, 0, 0, 2)
 		outline.draw_center = false
 		palette.set_stylebox("focus", kind, outline)
 	for bar_type: String in ["ProgressBar", "HSlider", "VScrollBar"]:
-		palette.set_stylebox("background", bar_type, _box(Color("#16271f"), HAIRLINE, 5, 0, 0))
-		palette.set_stylebox("fill", bar_type, _box(ACCENT, Color.TRANSPARENT, 5, 0, 0, 0))
-	palette.set_stylebox("slider", "HSlider", _box(Color("#16271f"), HAIRLINE, 5, 0, 4))
-	palette.set_stylebox("grabber_area", "HSlider", _box(ACCENT, Color.TRANSPARENT, 5, 0, 4, 0))
+		palette.set_stylebox("background", bar_type, _box(Color("#c1a271"), HAIRLINE, 5, 0, 0))
+		palette.set_stylebox("fill", bar_type, _box(Color("#43814b"), Color.TRANSPARENT, 5, 0, 0, 0))
+	palette.set_stylebox("slider", "HSlider", _box(Color("#b99769"), HAIRLINE, 5, 0, 4))
+	palette.set_stylebox("grabber_area", "HSlider", _box(Color("#43814b"), Color.TRANSPARENT, 5, 0, 4, 0))
 	palette.set_stylebox("panel", "PopupMenu", _box(PANEL, HAIRLINE, 8, 7, 7))
 	palette.set_stylebox("hover", "PopupMenu", _box(HOVER, ACCENT, 5, 7, 5))
 	palette.set_color("font_color", "PopupMenu", INK)
+	palette.set_color("font_hover_color", "PopupMenu", INK)
+	palette.set_color("font_disabled_color", "PopupMenu", MUTED)
 	palette.set_font_size("font_size", "PopupMenu", _font(15))
 	return palette
 
@@ -165,10 +172,10 @@ func _label(value: String, font_size := 15, tone := INK, heading := false) -> La
 
 func _card(parent: Node, fill := PANEL, pad_x := 12, pad_y := 9) -> PanelContainer:
 	var card := PanelContainer.new()
-	var skin := _box(fill, HAIRLINE, 12, pad_x, pad_y)
-	skin.shadow_color = Color(0.07, 0.10, 0.055, .33)
-	skin.shadow_size = _size(5)
-	skin.shadow_offset = Vector2(0, _size(3))
+	var skin := _box(fill, HAIRLINE, 9, pad_x, pad_y, _size(2))
+	skin.shadow_color = Color(0.16, 0.12, 0.06, .35)
+	skin.shadow_size = _size(3)
+	skin.shadow_offset = Vector2(0, _size(2))
 	card.add_theme_stylebox_override("panel", skin)
 	parent.add_child(card)
 	return card
@@ -317,7 +324,6 @@ func _build_header() -> void:
 	coin_card.add_child(coins)
 	coins.add_child(_label("Coins", 11, MUTED))
 	gold_total = _label("", 23, GOLD, true)
-	gold_total.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	gold_total.custom_minimum_size.x = _size(86 if compact else 42)
 	coins.add_child(gold_total)
 	var navigation := _card(header_parent if compact else header, PANEL, 7, 7)
@@ -358,7 +364,7 @@ func _build_footer() -> void:
 		toast_wrap.alignment = BoxContainer.ALIGNMENT_END
 		note_row.add_child(toast_wrap)
 		toast_parent = toast_wrap
-	toast = _card(toast_parent, Color("#344a37"), 11, 8)
+	toast = _card(toast_parent, PANEL_LIFT, 11, 8)
 	if compact:
 		footer.move_child(toast, 0)
 	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -381,7 +387,7 @@ func _build_footer() -> void:
 	ready_text.add_child(saved_label)
 	fps_label = _label("", 11, MUTED)
 	ready_text.add_child(fps_label)
-	tool_dock = _card(footer, PANEL, 8, 7)
+	tool_dock = _card(footer, Color("#c39155"), 8, 7)
 	tool_dock.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	tool_dock.custom_minimum_size.x = minf(_content_size().x - _size(32), _size(885))
 	var dock := HFlowContainer.new()
@@ -393,6 +399,9 @@ func _build_footer() -> void:
 		var button := _button(entry[0], _choose_tool.bind(id), 44)
 		button.custom_minimum_size.x = _size(64)
 		button.icon = load("res://assets/tool-%s.png" % id)
+		button.add_theme_color_override("icon_normal_color", TOOL_COLORS[id])
+		button.add_theme_color_override("icon_hover_color", TOOL_COLORS[id])
+		button.add_theme_color_override("icon_pressed_color", TOOL_COLORS[id])
 		button.toggle_mode = true
 		button.button_group = group
 		button.tooltip_text = "%s [%s]\n%s" % [entry[0], entry[1], entry[2]]
@@ -409,7 +418,10 @@ func _build_footer() -> void:
 		var button := _button(button_data[0], _choose_zoom.bind(button_data[1]), 44)
 		button.tooltip_text = button_data[2]
 		helper.add_child(button)
-	active_tool_label = _label("", 12, ACCENT)
+	active_tool_label = _label("", 12, Color("#fff5d2"))
+	active_tool_label.add_theme_color_override("font_shadow_color", Color("#284021"))
+	active_tool_label.add_theme_constant_override("shadow_offset_x", 1)
+	active_tool_label.add_theme_constant_override("shadow_offset_y", 1)
 	active_tool_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	active_tool_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	footer.add_child(active_tool_label)
@@ -646,7 +658,7 @@ func _intro(message: String) -> void:
 	menu_contents.add_child(line)
 
 func _row(title: String, caption: String, graphic: Texture2D = null) -> HBoxContainer:
-	var card := _card(menu_contents, Color("#273f32"), 10, 7)
+	var card := _card(menu_contents, PANEL_LIFT, 10, 7)
 	var line := HBoxContainer.new()
 	card.add_child(line)
 	if graphic != null:
