@@ -1,0 +1,48 @@
+name: Verify published Windows download
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/verify-windows.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify-download:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - name: Download and verify the published archive
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $folder = Join-Path $env:RUNNER_TEMP 'alderfield-download'
+          New-Item -ItemType Directory -Path $folder | Out-Null
+          gh release download --repo $env:GITHUB_REPOSITORY --pattern 'Alderfield-Farm-Windows-x64.*' --dir $folder
+          if ($LASTEXITCODE -ne 0) { throw 'Could not fetch the published assets.' }
+          $zip = Join-Path $folder 'Alderfield-Farm-Windows-x64.zip'
+          $manifest = Join-Path $folder 'Alderfield-Farm-Windows-x64.sha256'
+          $expected = (Get-Content $manifest -Raw).Trim().Split()[0]
+          if ((Get-FileHash $zip).Hash.ToLower() -ne $expected) { throw 'Published ZIP checksum mismatch.' }
+          Expand-Archive -Path $zip -DestinationPath $folder
+          "ALDERFIELD_DOWNLOAD=$folder" >> $env:GITHUB_ENV
+          Write-Output 'Published ZIP matched its SHA-256 checksum.'
+      - name: Scan with Microsoft Defender
+        shell: pwsh
+        run: |
+          $defenderStatus = Get-MpComputerStatus -ErrorAction SilentlyContinue
+          if ($null -eq $defenderStatus -or !$defenderStatus.AntivirusEnabled) {
+            Write-Warning 'Microsoft Defender Antivirus is unavailable on this runner. The executable was not scanned.'
+            exit 0
+          }
+          $platform = Join-Path $env:ProgramData 'Microsoft/Windows Defender/Platform'
+          $scanner = Get-ChildItem $platform -Directory | Sort-Object LastWriteTime -Descending |
+            ForEach-Object { Join-Path $_.FullName 'MpCmdRun.exe' } | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (!$scanner) { $scanner = Join-Path $env:ProgramFiles 'Windows Defender/MpCmdRun.exe' }
+          $exe = Join-Path $env:ALDERFIELD_DOWNLOAD 'Alderfield-Farm-Windows-x64/Alderfield-Farm.exe'
+          & $scanner -Scan -ScanType 3 -File $exe -DisableRemediation
+          if ($LASTEXITCODE -ne 0) { throw "Defender scan returned exit code $LASTEXITCODE." }
+          Write-Output 'Microsoft Defender custom scan completed successfully for the published executable.'
