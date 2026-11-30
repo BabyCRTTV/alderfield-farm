@@ -1,0 +1,5 @@
+.godot/
+dist/
+*.tmp
+*.bak
+.DS_Store

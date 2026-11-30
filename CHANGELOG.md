@@ -1,0 +1,9 @@
+# Changelog
+
+## 0.1.0
+
+- First Windows x64 release of Alderfield Farm.
+- Six crops, four livestock species, an apple orchard, decorations, and expandable land.
+- Harvesting, watering, market purchases, barn sales, levels, and farm milestones.
+- Local autosaves, offline growth, editable catalog and starter layout, and optional PNG replacements.
+- Keyboard and mouse, touch, gamepad controls, adjustable UI and text, and 30/60/120 FPS limits.

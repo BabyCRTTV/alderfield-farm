@@ -1,0 +1,79 @@
+name: Build Windows release
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the Windows ZIP to GitHub Releases
+        type: boolean
+        default: true
+  push:
+    tags:
+      - "v[0-9]*"
+
+concurrency:
+  group: windows-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned Godot editor and template
+        shell: pwsh
+        run: |
+          $tools = Join-Path $env:RUNNER_TEMP 'alderfield-tools'
+          New-Item -ItemType Directory -Path $tools | Out-Null
+          $archive = Join-Path $tools 'godot.zip'
+          $editorUrl = 'https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_win64.exe.zip'
+          curl.exe -fLsS --retry 2 $editorUrl -o $archive
+          if ($LASTEXITCODE -ne 0) { throw 'Could not fetch Godot.' }
+          $expected = '731980f9608d61333e5baf54a2ef17210acc7a538446c0cb9969f002aca1e953'
+          if ((Get-FileHash $archive).Hash.ToLower() -ne $expected) { throw 'Godot editor checksum mismatch.' }
+          Expand-Archive -Path $archive -DestinationPath $tools
+          python tools/fetch_windows_template.py (Join-Path $tools 'windows_release_x86_64.exe')
+          if ($LASTEXITCODE -ne 0) { throw 'Could not fetch the Windows template.' }
+          "ALDERFIELD_TOOLS=$tools" >> $env:GITHUB_ENV
+      - name: Export and package
+        shell: pwsh
+        run: |
+          $editor = Join-Path $env:ALDERFIELD_TOOLS 'Godot_v4.7.2-stable_win64_console.exe'
+          $template = Join-Path $env:ALDERFIELD_TOOLS 'windows_release_x86_64.exe'
+          python tools/package_windows.py --godot $editor --template $template
+          if ($LASTEXITCODE -ne 0) { throw 'Windows packaging failed.' }
+      - name: Start native executable and verify save
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path 'dist/Alderfield-Farm-Windows-x64/Alderfield-Farm.exe').Path
+          $env:APPDATA = Join-Path $env:RUNNER_TEMP 'alderfield-profile'
+          $log = Join-Path $env:RUNNER_TEMP 'alderfield-native.log'
+          $app = Start-Process -FilePath $exe -ArgumentList '--headless','--quit-after','90','--log-file',"`"$log`"" -PassThru
+          if (-not $app.WaitForExit(40000)) { Stop-Process -Id $app.Id -Force; throw 'Windows startup timed out.' }
+          if ((Test-Path $log)) { Get-Content $log }
+          if ($app.ExitCode -ne 0 -or !(Test-Path $log) -or (Select-String -Quiet -Path $log -Pattern 'SCRIPT ERROR|Failed to load script|Parse Error')) {
+            throw 'The Windows game did not start cleanly.'
+          }
+          $save = Join-Path $env:APPDATA 'Godot/app_userdata/Alderfield Farm/farm-save.json'
+          $farm = Get-Content $save -Raw | ConvertFrom-Json
+          if ($farm.format -ne 1 -or $farm.size -lt 12 -or $farm.coins -ne 140) { throw 'Windows save did not contain the starter farm.' }
+          Write-Output 'Native Windows launch and starter save passed.'
+      - name: Publish ZIP and checksum
+        if: github.event_name == 'push' || inputs.publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content VERSION -Raw).Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'VERSION must be a semantic version.' }
+          $tag = "v$version"
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne $tag) { throw 'Tag does not match VERSION.' }
+          gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
+          if ($LASTEXITCODE -eq 0) { throw "Release $tag already exists. Bump VERSION before publishing." }
+          gh release create $tag --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "Alderfield Farm $version" --notes-file CHANGELOG.md --latest "dist/Alderfield-Farm-Windows-x64.zip" "dist/Alderfield-Farm-Windows-x64.sha256"
+          if ($LASTEXITCODE -ne 0) { throw 'Release publication failed.' }

@@ -1,0 +1,45 @@
+{
+  "farm": {
+    "name": "Alderfield Farm",
+    "starting_coins": 140,
+    "starting_size": 12,
+    "maximum_size": 16,
+    "expansion_cost": 175,
+    "till_cost": 2,
+    "day_seconds": 480
+  },
+  "crops": [
+    {"id":"turnip","name":"Turnip","art":"turnip","color":"#b497cb","cost":5,"sell":12,"seconds":25,"xp":3,"level":1},
+    {"id":"carrot","name":"Carrot","art":"carrot","color":"#ed9250","cost":8,"sell":19,"seconds":45,"xp":5,"level":1},
+    {"id":"wheat","name":"Wheat","art":"wheat","color":"#d9b864","cost":13,"sell":31,"seconds":70,"xp":7,"level":1},
+    {"id":"strawberry","name":"Strawberry","art":"strawberry","color":"#d86d6b","cost":19,"sell":45,"seconds":95,"xp":9,"level":2},
+    {"id":"corn","name":"Sweet corn","art":"corn","color":"#f3d570","cost":23,"sell":56,"seconds":135,"xp":12,"level":3},
+    {"id":"pumpkin","name":"Pumpkin","art":"pumpkin","color":"#e99451","cost":33,"sell":80,"seconds":180,"xp":17,"level":4}
+  ],
+  "animals": [
+    {"id":"hen","name":"Laying hen","art":"hen","cost":45,"product":"Egg","sell":9,"seconds":55,"xp":3,"level":1,"height":25},
+    {"id":"sheep","name":"Sheep","art":"sheep","cost":100,"product":"Wool","sell":22,"seconds":110,"xp":6,"level":1,"height":42},
+    {"id":"cow","name":"Dairy cow","art":"cow","cost":165,"product":"Milk","sell":33,"seconds":125,"xp":8,"level":2,"height":55},
+    {"id":"duck","name":"Mallard","art":"duck","cost":55,"product":"Duck egg","sell":12,"seconds":75,"xp":4,"level":2,"height":24}
+  ],
+  "trees": [
+    {"id":"apple","name":"Apple tree","art":"apple","cost":68,"product":"Apple","sell":14,"seconds":85,"xp":5,"level":1,"height":113}
+  ],
+  "decor": [
+    {"id":"flowers","name":"Wildflower bed","art":"flowers","cost":16,"level":1,"height":38},
+    {"id":"fence","name":"Cedar fence","art":"fence","cost":8,"level":1,"height":30},
+    {"id":"linden","name":"Golden linden","art":"linden","cost":52,"level":1,"height":130},
+    {"id":"well","name":"Stone well","art":"well","cost":52,"level":1,"height":55},
+    {"id":"coop","name":"Henhouse","art":"coop","cost":72,"level":2,"height":74},
+    {"id":"pine","name":"Pine stand","art":"pine","cost":36,"level":1,"height":110},
+    {"id":"path","name":"Gravel path","art":"path","cost":4,"level":1,"height":0}
+  ],
+  "milestones": [
+    {"id":"first_harvest","name":"First harvest","stat":"harvested","target":5,"reward":35},
+    {"id":"market_day","name":"Market day","stat":"sold","target":12,"reward":65},
+    {"id":"barn_yard","name":"Barnyard round","stat":"collected","target":8,"reward":95},
+    {"id":"green_thumb","name":"Green thumb","stat":"planted","target":20,"reward":125},
+    {"id":"second_field","name":"Room to grow","stat":"expanded","target":1,"reward":150},
+    {"id":"seasoned_grower","name":"Seasoned grower","stat":"harvested","target":90,"reward":275}
+  ]
+}
