@@ -18,11 +18,6 @@ const MUTED := Color("#6b472d")
 const GOLD := Color("#864b12")
 const ACCENT := Color("#ffd06a")
 const DARK_INK := Color("#382413")
-const TOOL_COLORS := {
-	"inspect": Color("#6f4927"), "till": Color("#904521"), "sow": Color("#35703c"),
-	"water": Color("#266e96"), "gather": Color("#9a5619"), "move": Color("#276a5c"),
-	"clear": Color("#a44336")
-}
 const TOOLS := {
 	"inspect": ["Inspect", "1", "Pick a tile or farm item to check it."],
 	"till": ["Till", "2", "Turn free pasture into a tilled plot."],
@@ -118,11 +113,13 @@ func _theme() -> Theme:
 		palette.set_color("font_pressed_color", kind, DARK_INK)
 		palette.set_color("font_hover_pressed_color", kind, DARK_INK)
 		palette.set_color("font_disabled_color", kind, Color("#6b5741"))
-		palette.set_color("icon_normal_color", kind, INK)
-		palette.set_color("icon_hover_color", kind, INK)
-		palette.set_color("icon_pressed_color", kind, DARK_INK)
-		palette.set_constant("icon_max_width", kind, _size(17))
-		palette.set_stylebox("normal", kind, _box(PANEL_LIFT, HAIRLINE, 7, 10, 7))
+		palette.set_color("icon_normal_color", kind, Color.WHITE)
+		palette.set_color("icon_hover_color", kind, Color.WHITE)
+		palette.set_color("icon_pressed_color", kind, Color.WHITE)
+		palette.set_constant("icon_max_width", kind, _size(22))
+		var raised := _box(PANEL_LIFT, HAIRLINE, 6, 10, 7)
+		raised.set_border_width(SIDE_BOTTOM, _size(2))
+		palette.set_stylebox("normal", kind, raised)
 		palette.set_stylebox("hover", kind, _box(HOVER, HAIRLINE, 7, 10, 7))
 		palette.set_stylebox("pressed", kind, _box(ACCENT, GOLD, 7, 10, 7))
 		palette.set_stylebox("disabled", kind, _box(Color("#ddc49c"), Color("#b69266"), 7, 10, 7))
@@ -221,7 +218,7 @@ func _fitted_ui_scale(narrow: bool) -> float:
 	if available.x <= 0.0 or available.y <= 0.0:
 		return requested
 	var text_growth := maxf(0.0, float(model.settings.text_scale) - 1.0)
-	var horizontal := available.x / (424.0 + 64.0 * text_growth) if narrow else available.x / (736.0 + 94.0 * text_growth)
+	var horizontal := available.x / (424.0 + 64.0 * text_growth) if narrow else available.x / (786.0 + 100.0 * text_growth)
 	var vertical := available.y / (475.0 + 52.0 * text_growth)
 	return minf(requested, minf(horizontal, vertical))
 
@@ -318,10 +315,13 @@ func _build_header() -> void:
 	if not compact:
 		_spacer(header)
 	var coin_card := _card(header, PANEL, 11, 7)
+	var wallet := HBoxContainer.new()
+	coin_card.add_child(wallet)
+	_texture(wallet, load("res://assets/tool-coins.png"), Vector2(24, 24))
 	var coins := VBoxContainer.new()
 	coins.alignment = BoxContainer.ALIGNMENT_CENTER
 	coins.add_theme_constant_override("separation", 0)
-	coin_card.add_child(coins)
+	wallet.add_child(coins)
 	coins.add_child(_label("Coins", 11, MUTED))
 	gold_total = _label("", 23, GOLD, true)
 	gold_total.custom_minimum_size.x = _size(86 if compact else 42)
@@ -333,6 +333,8 @@ func _build_header() -> void:
 	for spec: Array in [["Market", "market", "M"], ["Barn", "barn", "B"], ["Settings", "settings", "Esc"]]:
 		var button := _button(spec[0], open_panel.bind(spec[1]), 44)
 		button.tooltip_text = "%s [%s]" % [spec[0], spec[2]]
+		if spec[1] == "settings":
+			button.icon = load("res://assets/tool-settings.png")
 		if compact:
 			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		buttons.add_child(button)
@@ -387,7 +389,10 @@ func _build_footer() -> void:
 	ready_text.add_child(saved_label)
 	fps_label = _label("", 11, MUTED)
 	ready_text.add_child(fps_label)
-	tool_dock = _card(footer, Color("#c39155"), 8, 7)
+	tool_dock = _card(footer, Color("#c49050"), 8, 7)
+	var dock_skin := tool_dock.get_theme_stylebox("panel") as StyleBoxFlat
+	dock_skin.border_color = Color("#6e432b")
+	dock_skin.set_border_width(SIDE_BOTTOM, _size(4))
 	tool_dock.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	tool_dock.custom_minimum_size.x = minf(_content_size().x - _size(32), _size(885))
 	var dock := HFlowContainer.new()
@@ -399,9 +404,6 @@ func _build_footer() -> void:
 		var button := _button(entry[0], _choose_tool.bind(id), 44)
 		button.custom_minimum_size.x = _size(64)
 		button.icon = load("res://assets/tool-%s.png" % id)
-		button.add_theme_color_override("icon_normal_color", TOOL_COLORS[id])
-		button.add_theme_color_override("icon_hover_color", TOOL_COLORS[id])
-		button.add_theme_color_override("icon_pressed_color", TOOL_COLORS[id])
 		button.toggle_mode = true
 		button.button_group = group
 		button.tooltip_text = "%s [%s]\n%s" % [entry[0], entry[1], entry[2]]

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+
+- Tightened the landscape view around the fields and gave wheat, pumpkins, and leafy crops distinct planting patterns.
+- Added textured stone paths, deeper furrows, painted fence caps, and a set of full-color tool icons.
+
 ## 0.3.0
 
 - Repainted all six crops as full, colorful isometric sprites with distinct seedlings, young plants, and ripe rows.

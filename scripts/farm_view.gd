@@ -147,14 +147,14 @@ func recenter() -> void:
 	surface_size = size
 	var width := float(state.data.size)
 	var landscape := size.x >= size.y * 1.30
-	var side_room := 112.0 if landscape else 225.0
-	var vertical_room := 132.0 if landscape else 186.0
+	var side_room := 18.0 if landscape else 225.0
+	var vertical_room := 74.0 if landscape else 186.0
 	var base := minf((size.x - 38.0) / (width * FarmPaint.TILE.x + side_room),
 		(size.y - 96.0) / (width * FarmPaint.TILE.y + vertical_room))
 	scale_value = clampf(base, _minimum_zoom(), 1.26)
 	camera_is_centered = true
-	var middle := FarmPaint.iso(Vector2.ONE * ((width - 1.0) * 0.5 + (0.38 if landscape else 0.0)))
-	world_position = Vector2(size.x * 0.5, size.y * 0.51 + (12 if landscape else 23)) - middle * scale_value
+	var middle := FarmPaint.iso(Vector2.ONE * ((width - 1.0) * 0.5 + (0.53 if landscape else 0.0)))
+	world_position = Vector2(size.x * 0.5, size.y * 0.51 + (19 if landscape else 23)) - middle * scale_value
 	_update_transform()
 
 func zoom(amount: float) -> void:

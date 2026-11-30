@@ -5,7 +5,10 @@ const HALF_W := 48.0
 const HALF_H := 24.0
 const TILE := Vector2(HALF_W * 2, HALF_H * 2)
 const CORNERS := [Vector2(0, -HALF_H), Vector2(HALF_W, 0), Vector2(0, HALF_H), Vector2(-HALF_W, 0)]
-const CROP_OFFSETS := [Vector2(-.26, -.26), Vector2(.25, -.25), Vector2(-.25, .25), Vector2(.26, .26)]
+const CROP_OFFSETS := [Vector2(-.30, -.25), Vector2(.19, -.25), Vector2(-.21, .24), Vector2(.30, .24)]
+const WHEAT_OFFSETS := [Vector2(-.32, -.25), Vector2(0, -.25), Vector2(-.32, .25),
+	Vector2(.32, -.25), Vector2(0, .25), Vector2(.32, .25)]
+const PUMPKIN_OFFSETS := [Vector2(-.24, -.25), Vector2(.26, -.20), Vector2(-.09, .28)]
 
 var model: FarmState
 var art: Dictionary
@@ -71,8 +74,12 @@ func _paint_land() -> void:
 
 func _path(center: Vector2, x: int, y: int) -> void:
 	var gravel: Texture2D = art.ground8
-	var shade := Color(0.94, 0.92, 0.88).lerp(Color.WHITE, jitter(x, y, 7))
-	draw_texture_rect(gravel, Rect2(center - TILE * 0.5, TILE), false, shade)
+	var shade := Color("#f0ede2").lerp(Color.WHITE, jitter(x, y, 7))
+	var reverse := (x + y) % 2 != 0
+	var tile := Rect2(center - TILE * 0.5, TILE)
+	if reverse:
+		tile.size.x = -tile.size.x
+	draw_texture_rect(gravel, tile, false, shade)
 
 func _pond_center() -> Vector2:
 	var row: Array = model.catalog.starter.pond.center
@@ -192,8 +199,8 @@ func _wood(overlays: Array, cell: Vector2, seed_value: int, low := false) -> voi
 
 func _plot_soil(cell: Vector2i, plot: Dictionary) -> void:
 	var anchor := iso(Vector2(cell))
-	var trim := Vector2(2.1, 0.85)
-	var tone := Color("#ad8b75") if bool(plot.get("watered", false)) else Color.WHITE
+	var trim := Vector2(1.65, 0.78)
+	var tone := Color("#b68a70") if bool(plot.get("watered", false)) else Color.WHITE
 	var soil: Texture2D = art.ground6 if jitter(cell.x, cell.y, 72) < 0.58 else art.ground7
 	draw_texture_rect(soil, Rect2(anchor - TILE * 0.5 + trim, TILE - trim * 2), false, tone)
 
@@ -208,17 +215,29 @@ func _plot_crop(cell: Vector2i, plot: Dictionary) -> void:
 	elif age < .60:
 		var young_art := "crop_wheat_young" if crop_style == "wheat" else "crop_young"
 		sprite = art.get(young_art, sprite)
-	var height := lerpf(10, 30, age)
-	if age >= .27 and crop_style in ["corn", "wheat"]:
-		height *= 1.26
-	for offset: Vector2 in CROP_OFFSETS:
-		var point := anchor + iso(offset)
+	var height := lerpf(9, 29, age)
+	var offsets := CROP_OFFSETS
+	match crop_style:
+		"wheat":
+			offsets = WHEAT_OFFSETS
+			height *= 1.09
+		"corn":
+			height *= 1.27
+		"pumpkin":
+			offsets = PUMPKIN_OFFSETS
+			height *= 1.04
+		"strawberry":
+			height *= .91
+	for i: int in range(offsets.size()):
+		var variation := jitter(cell.x, cell.y, i + 63)
+		var drift := jitter(cell.x, cell.y, i + 90) - 0.5
+		var point := anchor + iso(offsets[i]) + Vector2(drift * 5.0, drift * 2.0)
 		if sprite != null:
-			var scale_factor := lerpf(0.88, 1.08, jitter(cell.x + roundi(offset.x * 5), cell.y + roundi(offset.y * 5), 63))
-			var local_height := height * scale_factor
+			var local_height := height * lerpf(0.86, 1.12, variation)
 			var dimensions := Vector2(local_height * sprite.get_width() / sprite.get_height(), local_height)
-			_shadow(point + Vector2(3, -1), Vector2(minf(dimensions.x * .48, 16), 3.8), .37)
-			draw_texture_rect(sprite, Rect2(point - Vector2(dimensions.x * .5, dimensions.y), dimensions), false)
+			_shadow(point + Vector2(3, 1), Vector2(minf(dimensions.x * .49, 16), minf(local_height * .14, 4.2)), .43)
+			var tone := Color("#dfdfc5").lerp(Color.WHITE, variation)
+			draw_texture_rect(sprite, Rect2(point - Vector2(dimensions.x * .5, dimensions.y), dimensions), false, tone)
 		else:
 			_crop_leaves(point, age, Color.from_string(crop.get("color", "#9cba65"), Color("#9cba65")), crop_style)
 
@@ -252,6 +271,9 @@ func _post(point: Vector2) -> void:
 	draw_line(point + Vector2(1.6, 0), point + Vector2(1.6, -24), Color("#81694c"), 5.6, true)
 	draw_line(point - Vector2(0.9, 0), point - Vector2(0.9, 23), Color("#e5d2ad"), 4.6, true)
 	draw_line(point - Vector2(1.8, 4), point - Vector2(1.8, 22), Color("#fff1d3"), 1.6, true)
+	var cap := PackedVector2Array([point + Vector2(-4.0, -24), point + Vector2(0, -26),
+		point + Vector2(4, -24), point + Vector2(0, -22)])
+	draw_colored_polygon(cap, Color("#fff3da"))
 
 func _object(row: Dictionary) -> void:
 	var entry: Dictionary = row.item
