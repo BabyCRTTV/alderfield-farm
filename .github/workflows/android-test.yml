@@ -23,6 +23,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
       - name: Obtain the pinned Godot editor and export template
         run: |
           build_dir="$RUNNER_TEMP/alderfield"
@@ -34,18 +38,36 @@ jobs:
           echo "ALDERFIELD_TOOLS=$build_dir" >> "$GITHUB_ENV"
       - name: Prepare Android tools and emulator
         run: |
-          sdkmanager "platform-tools" "build-tools;36.0.0" "emulator" "system-images;android-35;google_apis;x86_64" > "$RUNNER_TEMP/android-sdk.log" 2>&1 || { tail -50 "$RUNNER_TEMP/android-sdk.log"; exit 1; }
-          test -e /dev/kvm
-          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
-          printf 'no\n' | avdmanager create avd --force --name alderfield --package "system-images;android-35;google_apis;x86_64"
+          sdk="$RUNNER_TEMP/android-sdk"
+          cli="$RUNNER_TEMP/android-cli.zip"
+          mkdir -p "$sdk/cmdline-tools"
+          curl -fLsS --retry 2 'https://dl.google.com/android/repository/commandlinetools-linux-16111833_latest.zip' -o "$cli"
+          printf 'e025545c62a8e64c7559119566a569fb1dec5f60  %s\n' "$cli" | sha1sum -c -
+          unzip -q "$cli" -d "$sdk/cmdline-tools"
+          mv "$sdk/cmdline-tools/cmdline-tools" "$sdk/cmdline-tools/latest"
+          sdkmanager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          (set +o pipefail; yes | "$sdkmanager" --sdk_root="$sdk" --licenses) > "$RUNNER_TEMP/android-licenses.log" 2>&1
+          "$sdkmanager" --sdk_root="$sdk" "platform-tools" "build-tools;36.0.0" "emulator" "system-images;android-35;google_apis;x86_64" > "$RUNNER_TEMP/android-sdk.log" 2>&1 || { tail -60 "$RUNNER_TEMP/android-sdk.log"; exit 1; }
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          echo "$sdk/platform-tools" >> "$GITHUB_PATH"
+          echo "$sdk/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          accel=off
+          if test -e /dev/kvm; then
+            if ! command -v setfacl >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y acl; fi
+            sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+            accel=on
+          fi
+          echo "ALDERFIELD_ACCEL=$accel" >> "$GITHUB_ENV"
+          printf 'no\n' | ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk" "$sdk/cmdline-tools/latest/bin/avdmanager" create avd --force --name alderfield --package "system-images;android-35;google_apis;x86_64"
       - name: Build the emulator APK
         run: |
           python tools/package_android.py --godot "$ALDERFIELD_TOOLS/Godot_v4.7.2-stable_linux.x86_64" --template "$ALDERFIELD_TOOLS/android_release.apk" --abi x86_64 --test-key --output "$ALDERFIELD_TOOLS/alderfield-test.apk"
       - name: Play the installed APK
         run: |
-          "$ANDROID_HOME/emulator/emulator" -avd alderfield -no-window -noaudio -no-boot-anim -no-snapshot -camera-back none -camera-front none -gpu swiftshader_indirect -accel on > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          timeout 200 adb wait-for-device || { tail -60 "$RUNNER_TEMP/emulator.log"; exit 1; }
-          timeout 180 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = "1" ]; do sleep 2; done' || { tail -60 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          "$ANDROID_HOME/emulator/emulator" -avd alderfield -no-window -noaudio -no-boot-anim -no-snapshot -camera-back none -camera-front none -gpu swiftshader_indirect -accel "$ALDERFIELD_ACCEL" > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 300 adb wait-for-device || { tail -60 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = "1" ]; do sleep 2; done' || { tail -60 "$RUNNER_TEMP/emulator.log"; exit 1; }
           adb shell input keyevent 82
           python tests/smoke_android.py "$ALDERFIELD_TOOLS/alderfield-test.apk" "$RUNNER_TEMP/alderfield-android-results"
       - uses: actions/upload-artifact@v4
