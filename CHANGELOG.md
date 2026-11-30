@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- Keep the farm toolbar and settings reachable when large UI and text sizes are used in a small window.
+
 ## 0.1.0
 
 - First Windows x64 release of Alderfield Farm.

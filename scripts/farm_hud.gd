@@ -35,6 +35,8 @@ var text_scale := 1.0
 var serif := SystemFont.new()
 var sans := SystemFont.new()
 var frame: VBoxContainer
+var tool_dock: PanelContainer
+var reflow_pending := false
 var status: Label
 var status_info: Label
 var gold_total: Label
@@ -78,7 +80,7 @@ func configure(state: FarmState, farm_view: FarmView, seed_id: String) -> void:
 	sans.font_names = PackedStringArray(["Segoe UI", "DejaVu Sans", "Liberation Sans"])
 	model.changed.connect(_model_changed)
 	model.feedback.connect(notify)
-	resized.connect(_resize_panel)
+	resized.connect(_window_resized)
 	rebuild()
 	notify("Pick Harvest to clear the ripe rows, then sell your goods at the Barn.", "")
 
@@ -182,8 +184,31 @@ func _spacer(parent: Node, vertical := false) -> void:
 		gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(gap)
 
+func _fitted_ui_scale() -> float:
+	var requested := float(model.settings.ui_scale)
+	if size.x <= 0.0 or size.y <= 0.0:
+		return requested
+	var text_growth := maxf(0.0, float(model.settings.text_scale) - 1.0)
+	var horizontal := size.x / (736.0 + 94.0 * text_growth)
+	var vertical := size.y / (475.0 + 52.0 * text_growth)
+	return minf(requested, minf(horizontal, vertical))
+
+func _window_resized() -> void:
+	_resize_panel()
+	if model == null or reflow_pending:
+		return
+	reflow_pending = true
+	_reflow.call_deferred()
+
+func _reflow() -> void:
+	reflow_pending = false
+	if absf(ui - _fitted_ui_scale()) > 0.02:
+		rebuild()
+	elif is_instance_valid(tool_dock):
+		tool_dock.custom_minimum_size.x = minf(size.x - _size(32), _size(885))
+
 func rebuild() -> void:
-	ui = float(model.settings.ui_scale)
+	ui = _fitted_ui_scale()
 	text_scale = float(model.settings.text_scale)
 	theme = _theme()
 	for node: Node in get_children():
@@ -301,12 +326,12 @@ func _build_footer() -> void:
 	ready_text.add_child(saved_label)
 	fps_label = _label("", 11, MUTED)
 	ready_text.add_child(fps_label)
-	var controls := _card(footer, PANEL, 8, 7)
-	controls.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	controls.custom_minimum_size.x = minf(size.x - _size(32), _size(885))
+	tool_dock = _card(footer, PANEL, 8, 7)
+	tool_dock.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	tool_dock.custom_minimum_size.x = minf(size.x - _size(32), _size(885))
 	var dock := HFlowContainer.new()
 	dock.alignment = FlowContainer.ALIGNMENT_CENTER
-	controls.add_child(dock)
+	tool_dock.add_child(dock)
 	var group := ButtonGroup.new()
 	for id: String in TOOLS:
 		var entry: Array = TOOLS[id]
@@ -675,7 +700,7 @@ func _settings_rows() -> void:
 	match settings_tab:
 		"display":
 			_option("Window mode", "Display", "fullscreen", [["Windowed", false], ["Fullscreen", true]])
-			_option("UI scale", "Button and panel size", "ui_scale", [["80%", .8], ["90%", .9], ["100%", 1.0], ["110%", 1.1], ["125%", 1.25], ["150%", 1.5]])
+			_option("UI scale", "Button and panel size. Small windows use compact spacing.", "ui_scale", [["80%", .8], ["90%", .9], ["100%", 1.0], ["110%", 1.1], ["125%", 1.25], ["150%", 1.5]])
 			_option("Text size", "Adjust labels separately from panel size", "text_scale", [["85%", .85], ["100%", 1.0], ["115%", 1.15], ["130%", 1.3], ["150%", 1.5]])
 			_option("Frame limit", "60 FPS is the default", "fps", [["30 FPS", 30], ["60 FPS", 60], ["120 FPS", 120]])
 			_option("Farm rendering scale", "Adjust field detail while keeping menus sharp", "render_scale", [["60%", .6], ["80%", .8], ["100%", 1.0]])

@@ -7,6 +7,8 @@ on:
         type: boolean
         default: true
   push:
+    branches: [main]
+    paths: [VERSION]
     tags:
       - "v[0-9]*"
 
@@ -63,6 +65,9 @@ jobs:
           $farm = Get-Content $save -Raw | ConvertFrom-Json
           if ($farm.format -ne 1 -or $farm.size -lt 12 -or $farm.coins -ne 140) { throw 'Windows save did not contain the starter farm.' }
           Write-Output 'Native Windows launch and starter save passed.'
+      - name: Scan with Microsoft Defender
+        shell: pwsh
+        run: ./tools/scan-windows.ps1 -Binary 'dist/Alderfield-Farm-Windows-x64/Alderfield-Farm.exe'
       - name: Publish ZIP and checksum
         if: github.event_name == 'push' || inputs.publish
         shell: pwsh

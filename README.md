@@ -33,6 +33,6 @@ python3 tools/package_windows.py --godot godot
 python3 tools/package_windows.py --godot godot --template path/to/windows_release_x86_64.exe
 ```
 
-The script writes the portable folder and a ZIP to `dist/`. Use the ZIP as the **Alderfield-Farm-Windows-x64.zip** release asset so the download link on the project site always follows the latest published release. Update `VERSION` and [CHANGELOG.md](CHANGELOG.md) when tagging a release.
+The script writes the portable folder and a ZIP to `dist/`. Use the ZIP as the **Alderfield-Farm-Windows-x64.zip** release asset so the download link on the project site always follows the latest published release. Update `VERSION` and [CHANGELOG.md](CHANGELOG.md) to publish the next release. A version bump on `main` or a matching version tag starts the Windows build and launch check.
 
 Godot's license and attribution notices are included in [third-party/](third-party/).
