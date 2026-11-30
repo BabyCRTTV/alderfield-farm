@@ -32,6 +32,11 @@ var model: FarmState
 var view: FarmView
 var ui := 1.0
 var text_scale := 1.0
+var is_android := OS.has_feature("android")
+var compact := false
+var safe_insets := Vector4.ZERO
+var content_margins: MarginContainer
+var file_message: Label
 var serif := SystemFont.new()
 var sans := SystemFont.new()
 var frame: VBoxContainer
@@ -78,6 +83,9 @@ func configure(state: FarmState, farm_view: FarmView, seed_id: String) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	serif.font_names = PackedStringArray(["Georgia", "DejaVu Serif", "Liberation Serif"])
 	sans.font_names = PackedStringArray(["Segoe UI", "DejaVu Sans", "Liberation Sans"])
+	if is_android:
+		serif.font_names = PackedStringArray(["Noto Serif", "serif"])
+		sans.font_names = PackedStringArray(["Roboto", "Noto Sans", "sans-serif"])
 	model.changed.connect(_model_changed)
 	model.feedback.connect(notify)
 	resized.connect(_window_resized)
@@ -142,7 +150,7 @@ func _box(fill: Color, edge: Color, radius: int, pad_x: int, pad_y: int, border 
 func _button(label: String, callback: Callable, minimum := 40) -> Button:
 	var button := Button.new()
 	button.text = label
-	button.custom_minimum_size.y = _size(minimum)
+	button.custom_minimum_size.y = _size(maxi(48, minimum) if is_android else minimum)
 	button.pressed.connect(callback)
 	return button
 
@@ -184,17 +192,39 @@ func _spacer(parent: Node, vertical := false) -> void:
 		gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(gap)
 
-func _fitted_ui_scale() -> float:
+func _screen_insets() -> Vector4:
+	if not is_android:
+		return Vector4.ZERO
+	var window := get_window()
+	var bounds := Rect2i(window.position, window.size)
+	var safe := DisplayServer.get_display_safe_area().intersection(bounds)
+	if not safe.has_area() or not bounds.has_area():
+		return Vector4.ZERO
+	var units := size / Vector2(bounds.size)
+	return Vector4((safe.position.x - bounds.position.x) * units.x,
+		(safe.position.y - bounds.position.y) * units.y,
+		(bounds.end.x - safe.end.x) * units.x, (bounds.end.y - safe.end.y) * units.y)
+
+func _content_size() -> Vector2:
+	return size - Vector2(safe_insets.x + safe_insets.z, safe_insets.y + safe_insets.w)
+
+func _fitted_ui_scale(narrow: bool) -> float:
 	var requested := float(model.settings.ui_scale)
-	if size.x <= 0.0 or size.y <= 0.0:
+	var available := _content_size()
+	if available.x <= 0.0 or available.y <= 0.0:
 		return requested
 	var text_growth := maxf(0.0, float(model.settings.text_scale) - 1.0)
-	var horizontal := size.x / (736.0 + 94.0 * text_growth)
-	var vertical := size.y / (475.0 + 52.0 * text_growth)
+	var horizontal := available.x / (424.0 + 64.0 * text_growth) if narrow else available.x / (736.0 + 94.0 * text_growth)
+	var vertical := available.y / (475.0 + 52.0 * text_growth)
 	return minf(requested, minf(horizontal, vertical))
 
+func _update_margins() -> void:
+	content_margins.add_theme_constant_override("margin_left", _size(16) + roundi(safe_insets.x))
+	content_margins.add_theme_constant_override("margin_top", _size(16) + roundi(safe_insets.y))
+	content_margins.add_theme_constant_override("margin_right", _size(16) + roundi(safe_insets.z))
+	content_margins.add_theme_constant_override("margin_bottom", _size(16) + roundi(safe_insets.w))
+
 func _window_resized() -> void:
-	_resize_panel()
 	if model == null or reflow_pending:
 		return
 	reflow_pending = true
@@ -202,28 +232,33 @@ func _window_resized() -> void:
 
 func _reflow() -> void:
 	reflow_pending = false
-	if absf(ui - _fitted_ui_scale()) > 0.02:
+	safe_insets = _screen_insets()
+	var narrow := is_android and _content_size().x < 650.0
+	if narrow != compact or absf(ui - _fitted_ui_scale(narrow)) > 0.02:
 		rebuild()
 	elif is_instance_valid(tool_dock):
-		tool_dock.custom_minimum_size.x = minf(size.x - _size(32), _size(885))
+		_update_margins()
+		tool_dock.custom_minimum_size.x = minf(_content_size().x - _size(32), _size(885))
+		_resize_panel()
 
 func rebuild() -> void:
-	ui = _fitted_ui_scale()
+	safe_insets = _screen_insets()
+	compact = is_android and _content_size().x < 650.0
+	ui = _fitted_ui_scale(compact)
 	text_scale = float(model.settings.text_scale)
 	theme = _theme()
 	for node: Node in get_children():
 		remove_child(node)
 		node.queue_free()
 	tool_buttons.clear()
-	var margins := MarginContainer.new()
-	margins.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(margins)
-	margins.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side: String in ["top", "bottom", "left", "right"]:
-		margins.add_theme_constant_override("margin_" + side, _size(16))
+	content_margins = MarginContainer.new()
+	content_margins.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(content_margins)
+	content_margins.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_update_margins()
 	frame = VBoxContainer.new()
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margins.add_child(frame)
+	content_margins.add_child(frame)
 	_build_header()
 	_spacer(frame, true)
 	_build_footer()
@@ -239,11 +274,19 @@ func rebuild() -> void:
 		toast.show()
 
 func _build_header() -> void:
+	var header_parent: Control = frame
+	if compact:
+		header_parent = VBoxContainer.new()
+		header_parent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.add_child(header_parent)
 	var header := HBoxContainer.new()
 	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.add_child(header)
+	header_parent.add_child(header)
 	var brand := _card(header, PANEL, 10, 7)
-	brand.custom_minimum_size.x = _size(286)
+	if compact:
+		brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	else:
+		brand.custom_minimum_size.x = _size(286)
 	var band := HBoxContainer.new()
 	brand.add_child(band)
 	_texture(band, load("res://assets/icon.png"), Vector2(43, 43))
@@ -253,7 +296,7 @@ func _build_header() -> void:
 	band.add_child(titles)
 	var farm_name := _label(model.catalog.farm.name, 26, INK, true)
 	farm_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	farm_name.custom_minimum_size.x = _size(200)
+	farm_name.custom_minimum_size.x = _size(100 if compact else 200)
 	farm_name.tooltip_text = model.catalog.farm.name
 	titles.add_child(farm_name)
 	var rank_row := HBoxContainer.new()
@@ -262,10 +305,11 @@ func _build_header() -> void:
 	rank_row.add_child(date_rank)
 	level_bar = ProgressBar.new()
 	level_bar.show_percentage = false
-	level_bar.custom_minimum_size = Vector2(_size(66), _size(7))
+	level_bar.custom_minimum_size = Vector2(_size(42 if compact else 66), _size(7))
 	level_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	rank_row.add_child(level_bar)
-	_spacer(header)
+	if not compact:
+		_spacer(header)
 	var coin_card := _card(header, PANEL, 11, 7)
 	var coins := VBoxContainer.new()
 	coins.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -273,14 +317,18 @@ func _build_header() -> void:
 	coin_card.add_child(coins)
 	coins.add_child(_label("Coins", 11, MUTED))
 	gold_total = _label("", 23, GOLD, true)
+	gold_total.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	gold_total.custom_minimum_size.x = _size(86 if compact else 42)
 	coins.add_child(gold_total)
-	var navigation := _card(header, PANEL, 7, 7)
+	var navigation := _card(header_parent if compact else header, PANEL, 7, 7)
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	navigation.add_child(buttons)
 	for spec: Array in [["Market", "market", "M"], ["Barn", "barn", "B"], ["Settings", "settings", "Esc"]]:
 		var button := _button(spec[0], open_panel.bind(spec[1]), 44)
 		button.tooltip_text = "%s [%s]" % [spec[0], spec[2]]
+		if compact:
+			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		buttons.add_child(button)
 
 func _build_footer() -> void:
@@ -291,7 +339,9 @@ func _build_footer() -> void:
 	note_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	footer.add_child(note_row)
 	var field_note := _card(note_row, PANEL, 12, 8)
-	field_note.custom_minimum_size.x = _size(190)
+	field_note.custom_minimum_size.x = _size(155 if compact else 190)
+	if compact:
+		field_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var details := VBoxContainer.new()
 	details.add_theme_constant_override("separation", _size(2))
 	field_note.add_child(details)
@@ -300,16 +350,21 @@ func _build_footer() -> void:
 	status_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	details.add_child(status)
 	details.add_child(status_info)
-	_spacer(note_row)
-	var toast_wrap := VBoxContainer.new()
-	toast_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	toast_wrap.alignment = BoxContainer.ALIGNMENT_END
-	note_row.add_child(toast_wrap)
-	toast = _card(toast_wrap, Color("#344a37"), 11, 8)
+	var toast_parent: Control = footer
+	if not compact:
+		_spacer(note_row)
+		var toast_wrap := VBoxContainer.new()
+		toast_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		toast_wrap.alignment = BoxContainer.ALIGNMENT_END
+		note_row.add_child(toast_wrap)
+		toast_parent = toast_wrap
+	toast = _card(toast_parent, Color("#344a37"), 11, 8)
+	if compact:
+		footer.move_child(toast, 0)
 	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toast_label = _label("", 13, INK)
 	toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	toast_label.custom_minimum_size.x = _size(225)
+	toast_label.custom_minimum_size.x = _size(150 if compact else 225)
 	toast.add_child(toast_label)
 	toast.hide()
 	var right := VBoxContainer.new()
@@ -328,7 +383,7 @@ func _build_footer() -> void:
 	ready_text.add_child(fps_label)
 	tool_dock = _card(footer, PANEL, 8, 7)
 	tool_dock.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	tool_dock.custom_minimum_size.x = minf(size.x - _size(32), _size(885))
+	tool_dock.custom_minimum_size.x = minf(_content_size().x - _size(32), _size(885))
 	var dock := HFlowContainer.new()
 	dock.alignment = FlowContainer.ALIGNMENT_CENTER
 	tool_dock.add_child(dock)
@@ -344,7 +399,7 @@ func _build_footer() -> void:
 		tool_buttons[id] = button
 		dock.add_child(button)
 	seed_picker = OptionButton.new()
-	seed_picker.custom_minimum_size = Vector2(_size(122), _size(44))
+	seed_picker.custom_minimum_size = Vector2(_size(122), _size(48 if is_android else 44))
 	seed_picker.item_selected.connect(_seed_from_picker)
 	dock.add_child(seed_picker)
 	var helper := HBoxContainer.new()
@@ -485,9 +540,10 @@ func _build_modal() -> void:
 func _resize_panel() -> void:
 	if panel == null:
 		return
-	var width := minf(size.x - 30.0, _size(676))
-	var height := minf(size.y - 30.0, _size(582))
-	panel.position = (size - Vector2(width, height)) * .5
+	var available := _content_size()
+	var width := minf(available.x - 30.0, _size(676))
+	var height := minf(available.y - 30.0, _size(582))
+	panel.position = Vector2(safe_insets.x, safe_insets.y) + (available - Vector2(width, height)) * .5
 	panel.size = Vector2(width, height)
 
 func open_panel(which: String) -> void:
@@ -699,12 +755,14 @@ func _barn_rows() -> void:
 func _settings_rows() -> void:
 	match settings_tab:
 		"display":
-			_option("Window mode", "Display", "fullscreen", [["Windowed", false], ["Fullscreen", true]])
+			if not is_android:
+				_option("Window mode", "Display", "fullscreen", [["Windowed", false], ["Fullscreen", true]])
 			_option("UI scale", "Button and panel size. Small windows use compact spacing.", "ui_scale", [["80%", .8], ["90%", .9], ["100%", 1.0], ["110%", 1.1], ["125%", 1.25], ["150%", 1.5]])
 			_option("Text size", "Adjust labels separately from panel size", "text_scale", [["85%", .85], ["100%", 1.0], ["115%", 1.15], ["130%", 1.3], ["150%", 1.5]])
 			_option("Frame limit", "60 FPS is the default", "fps", [["30 FPS", 30], ["60 FPS", 60], ["120 FPS", 120]])
 			_option("Farm rendering scale", "Adjust field detail while keeping menus sharp", "render_scale", [["60%", .6], ["80%", .8], ["100%", 1.0]])
-			_toggle("VSync", "Sync rendering to the display refresh", "vsync")
+			if not is_android:
+				_toggle("VSync", "Sync rendering to the display refresh", "vsync")
 			_toggle("FPS counter", "Display the current frame rate", "show_fps")
 			_toggle("Ready markers", "Mark crops and goods that can be gathered", "ready_markers")
 			_toggle("Interface motion", "Fade in notifications", "motion")
@@ -720,18 +778,55 @@ func _settings_rows() -> void:
 			_slider("Farm ambience", "Meadow wind and birds", "ambience")
 			_slider("Action sounds", "Tools, harvesting, and selling", "effects")
 		"files":
-			_intro("Edit catalog.json for balance and items or starter.json for new farm layouts. Restart to reload your changes.")
-			for note: String in model.catalog.notices:
-				_intro(note)
-			if not model.save_problem.is_empty():
-				_intro(model.save_problem)
-			var data_row := _row("Game data", "Editable JSON and optional PNG replacements")
-			data_row.add_child(_button("Open data folder", _open_folder.bind(model.catalog.data_dir)))
-			var save_row := _row("Local save", "Farm and settings are stored as JSON")
-			save_row.add_child(_button("Open save folder", _open_folder.bind(ProjectSettings.globalize_path("user://"))))
-			var build_version := FileAccess.get_file_as_string("res://VERSION").strip_edges()
-			var app_data := _row("Version", "Alderfield Farm  •  " + build_version)
-			app_data.add_child(_button("Save farm", _manual_save))
+			_files_rows()
+
+func _files_rows() -> void:
+	for note: String in model.catalog.notices:
+		_intro(note)
+	if not model.save_problem.is_empty():
+		_intro(model.save_problem)
+	if is_android:
+		_intro("Copy game data to a text editor, make your changes, then paste the JSON here. Reopen the game to apply it.")
+		file_message = _label("", 14, GOLD)
+		file_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		menu_contents.add_child(file_message)
+		_mobile_data_row("Catalog", "Prices, timers, and items", "catalog.json")
+		_mobile_data_row("Starter layout", "Layout for a new farm", "starter.json")
+	else:
+		_intro("Edit catalog.json for balance and items or starter.json for new farm layouts. Restart to reload your changes.")
+		var data_row := _row("Game data", "Editable JSON and optional PNG replacements")
+		data_row.add_child(_button("Open data folder", _open_folder.bind(model.catalog.data_dir)))
+		var save_row := _row("Local save", "Farm and settings are stored as JSON")
+		save_row.add_child(_button("Open save folder", _open_folder.bind(ProjectSettings.globalize_path("user://"))))
+	var build_version := FileAccess.get_file_as_string("res://VERSION").strip_edges()
+	var app_data := _row("Version", "Alderfield Farm  •  " + build_version)
+	app_data.add_child(_button("Save farm", _manual_save))
+
+func _mobile_data_row(title: String, detail: String, name: String) -> void:
+	var row := _row(title, detail)
+	var actions: BoxContainer = VBoxContainer.new() if compact else HBoxContainer.new()
+	actions.add_child(_button("Copy JSON", _copy_data.bind(name)))
+	actions.add_child(_button("Paste JSON", _paste_data.bind(name)))
+	row.add_child(actions)
+
+func _copy_data(name: String) -> void:
+	var source := model.catalog.data_dir.path_join(name)
+	if not FileAccess.file_exists(source):
+		source = "res://game-data".path_join(name)
+	DisplayServer.clipboard_set(FileAccess.get_file_as_string(source))
+	file_message.text = "%s copied." % name
+
+func _paste_data(name: String) -> void:
+	var raw := DisplayServer.clipboard_get()
+	var document: Variant = JSON.parse_string(raw) if raw.length() <= 1000000 else null
+	if not document is Dictionary or not model.catalog.accepts_override(name, document):
+		file_message.text = "Copy a valid %s before pasting." % name
+		return
+	var folder := model.catalog.data_dir
+	if DirAccess.make_dir_recursive_absolute(folder) != OK or not FarmState._write(folder.path_join(name), document):
+		file_message.text = "Could not save %s." % name
+		return
+	file_message.text = "%s saved. Reopen the game to apply it." % name
 
 func _setting_value(key: String, value: Variant) -> void:
 	model.set_setting(key, value)
@@ -742,7 +837,7 @@ func _setting_value(key: String, value: Variant) -> void:
 func _option(title: String, caption: String, key: String, choices: Array) -> void:
 	var line := _row(title, caption)
 	var choice := OptionButton.new()
-	choice.custom_minimum_size = Vector2(_size(112), _size(39))
+	choice.custom_minimum_size = Vector2(_size(112), _size(48 if is_android else 39))
 	for i: int in range(choices.size()):
 		choice.add_item(choices[i][0])
 		choice.set_item_metadata(i, choices[i][1])
@@ -756,7 +851,7 @@ func _toggle(title: String, caption: String, key: String) -> void:
 	var box := CheckButton.new()
 	box.text = "On" if model.settings[key] else "Off"
 	box.button_pressed = model.settings[key]
-	box.custom_minimum_size.y = _size(39)
+	box.custom_minimum_size.y = _size(48 if is_android else 39)
 	box.toggled.connect(func(value: bool) -> void:
 		box.text = "On" if value else "Off"
 		_setting_value(key, value)

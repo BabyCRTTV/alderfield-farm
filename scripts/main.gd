@@ -21,6 +21,13 @@ var last_effect := 0
 
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
+	if OS.has_feature("android"):
+		get_tree().quit_on_go_back = false
+		var window := get_window()
+		window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+		window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+		window.size_changed.connect(_fit_android_viewport)
+		_fit_android_viewport()
 	state = FarmState.new(FarmCatalog.new())
 	for crop: Dictionary in state.catalog.by_group.crops:
 		if int(state.data.seeds.get(crop.id, 0)) > 0:
@@ -56,6 +63,17 @@ func _ready() -> void:
 	if not FileAccess.file_exists(state.save_path) and state.save_problem.is_empty():
 		state.save_farm()
 
+func _fit_android_viewport() -> void:
+	var window := get_window()
+	var aspect := float(window.size.x) / maxf(float(window.size.y), 1.0)
+	var canvas := Vector2i(850, 520)
+	if aspect < .89:
+		canvas = Vector2i(440, 700)
+	elif aspect < 1.48:
+		canvas = Vector2i(740, 580)
+	if window.content_scale_size != canvas:
+		window.content_scale_size = canvas
+
 func _exit_tree() -> void:
 	if is_instance_valid(ambient):
 		ambient.stop()
@@ -74,7 +92,7 @@ func _make_audio() -> void:
 
 func _apply_settings() -> void:
 	Engine.max_fps = int(state.settings.fps)
-	if DisplayServer.get_name() != "headless":
+	if DisplayServer.get_name() != "headless" and not OS.has_feature("android"):
 		var fullscreen: bool = state.settings.fullscreen
 		if fullscreen != (DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN):
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
@@ -100,10 +118,33 @@ func _queue_save() -> void:
 		save_timer.start()
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and state != null:
-		if save_timer != null and not save_timer.is_stopped():
-			state.save_farm()
-		get_tree().quit()
+	if state == null:
+		return
+	match what:
+		NOTIFICATION_WM_CLOSE_REQUEST:
+			_flush_pending_save()
+			get_tree().quit()
+		NOTIFICATION_APPLICATION_PAUSED:
+			_flush_pending_save()
+		NOTIFICATION_APPLICATION_RESUMED:
+			if OS.has_feature("android") and is_instance_valid(hud):
+				_fit_android_viewport()
+				view.set_interaction(hud.panel_mode.is_empty())
+				view.refresh()
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			if OS.has_feature("android") and is_instance_valid(hud):
+				if not hud.panel_mode.is_empty():
+					hud.close_panel()
+				elif tool == "place" or held_item != FarmView.NO_CELL:
+					set_tool("inspect")
+				else:
+					_flush_pending_save()
+					get_tree().quit()
+
+func _flush_pending_save() -> void:
+	if is_instance_valid(save_timer) and not save_timer.is_stopped():
+		save_timer.stop()
+		state.save_farm()
 
 func _panel_changed(open: bool) -> void:
 	view.set_interaction(not open)

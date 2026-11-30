@@ -23,7 +23,9 @@ var data_dir: String
 
 func _init() -> void:
 	data_dir = ProjectSettings.globalize_path("res://game-data")
-	if not OS.has_feature("editor"):
+	if OS.has_feature("android"):
+		data_dir = "user://game-data"
+	elif not OS.has_feature("editor"):
 		data_dir = OS.get_executable_path().get_base_dir().path_join("game-data")
 	var base_catalog := read_json("res://game-data/catalog.json")
 	var base_starter := read_json("res://game-data/starter.json")
@@ -64,6 +66,14 @@ func _external(name: String) -> Dictionary:
 	if result.is_empty():
 		notices.append("%s could not be read. The built-in data loaded." % name)
 	return result
+
+func accepts_override(name: String, document: Dictionary) -> bool:
+	match name:
+		"catalog.json":
+			return _is_catalog(document)
+		"starter.json":
+			return _is_starter(document)
+	return false
 
 func _is_catalog(value: Dictionary) -> bool:
 	var config: Variant = value.get("farm")

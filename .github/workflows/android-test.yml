@@ -1,0 +1,56 @@
+name: Test Android gameplay
+on:
+  push:
+    branches: [android-support]
+    paths:
+      - "project.godot"
+      - "export_presets.cfg"
+      - "scripts/**"
+      - "tools/**"
+      - "tests/**"
+      - ".github/workflows/android-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Obtain the pinned Godot editor and export template
+        run: |
+          build_dir="$RUNNER_TEMP/alderfield"
+          mkdir -p "$build_dir"
+          curl -fLsS --retry 2 'https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip' -o "$build_dir/godot.zip"
+          printf 'cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  %s\n' "$build_dir/godot.zip" | sha256sum -c -
+          unzip -q "$build_dir/godot.zip" -d "$build_dir"
+          python tools/fetch_godot_template.py "$build_dir/android_release.apk" --template android_release.apk
+          echo "ALDERFIELD_TOOLS=$build_dir" >> "$GITHUB_ENV"
+      - name: Prepare Android tools and emulator
+        run: |
+          sdkmanager "platform-tools" "build-tools;36.0.0" "emulator" "system-images;android-35;google_apis;x86_64" > "$RUNNER_TEMP/android-sdk.log" 2>&1 || { tail -50 "$RUNNER_TEMP/android-sdk.log"; exit 1; }
+          test -e /dev/kvm
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          printf 'no\n' | avdmanager create avd --force --name alderfield --package "system-images;android-35;google_apis;x86_64"
+      - name: Build the emulator APK
+        run: |
+          python tools/package_android.py --godot "$ALDERFIELD_TOOLS/Godot_v4.7.2-stable_linux.x86_64" --template "$ALDERFIELD_TOOLS/android_release.apk" --abi x86_64 --test-key --output "$ALDERFIELD_TOOLS/alderfield-test.apk"
+      - name: Play the installed APK
+        run: |
+          "$ANDROID_HOME/emulator/emulator" -avd alderfield -no-window -noaudio -no-boot-anim -no-snapshot -camera-back none -camera-front none -gpu swiftshader_indirect -accel on > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 200 adb wait-for-device || { tail -60 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          timeout 180 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = "1" ]; do sleep 2; done' || { tail -60 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          adb shell input keyevent 82
+          python tests/smoke_android.py "$ALDERFIELD_TOOLS/alderfield-test.apk" "$RUNNER_TEMP/alderfield-android-results"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Android-gameplay-checks
+          path: ${{ runner.temp }}/alderfield-android-results
+          if-no-files-found: ignore

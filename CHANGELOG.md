@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+- Added an Android APK for 64-bit ARM phones, foldables, and tablets alongside the Windows release.
+- Adjusted the HUD for narrow cover displays, portrait and landscape tablets, and unfolded screens.
+- Added Android background saving, Back navigation, and clipboard editing for game data.
+
 ## 0.1.1
 
 - Keep the farm toolbar and settings reachable when large UI and text sizes are used in a small window.

@@ -1,6 +1,6 @@
 # Editing Alderfield Farm
 
-Open **Settings → Files → Open data folder**. The Windows download includes two JSON files in `game-data/` beside the executable. Use a text editor, save as UTF-8 JSON, and restart the game.
+On Windows, open **Settings → Files → Open data folder**. The Windows download includes two JSON files in `game-data/` beside the executable. Use a text editor, save as UTF-8 JSON, and restart the game.
 
 | File | What you can edit |
 | --- | --- |
@@ -15,3 +15,5 @@ Catalog entries use stable lowercase IDs. Existing saves refer to these IDs. Kee
 To preview a new layout, back up your save first. With the game closed, move both `farm-save.json` and `farm-save.json.bak` out of the save folder. The next launch starts a fresh farm. Restore those backups with the game closed when you want to return to your old farm. Use **Settings → Files → Open save folder** to locate the files.
 
 The game uses its included defaults if an edited file can't be read or fails validation. Check **Settings → Files** for the message. For code, rendering, and interface edits, the complete Godot project is in the repository.
+
+On Android, open **Settings → Files**, tap **Copy JSON** next to the file you want to change, and paste it into a text editor. Copy the edited JSON, tap **Paste JSON** in the game, then reopen the app. The game validates the contents before saving. Each device keeps its own farm save.

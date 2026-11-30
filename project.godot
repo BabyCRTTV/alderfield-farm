@@ -18,6 +18,7 @@ window/size/min_width=720
 window/size/min_height=480
 window/dpi/allow_hidpi=true
 window/vsync/vsync_mode=1
+window/handheld/orientation=6
 
 [input_devices]
 
@@ -29,4 +30,5 @@ pointing/emulate_touch_from_mouse=false
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/default_filters/use_nearest_mipmap_filter=false
+textures/vram_compression/import_etc2_astc=true
 environment/defaults/default_clear_color=Color(0.1216, 0.2118, 0.1608, 1)

@@ -24,6 +24,7 @@ var tool := "inspect"
 var item_preview := ""
 var tool_enabled := true
 var scale_value := 1.0
+var camera_is_centered := true
 var world_resolution := 0.80
 var surface_size := Vector2.ZERO
 var world_position := Vector2.ZERO
@@ -133,7 +134,7 @@ func valid_for_work(cell: Vector2i) -> bool:
 	return state.inside(cell) and not land.on_water(cell)
 
 func _on_resize() -> void:
-	if surface_size == Vector2.ZERO:
+	if surface_size == Vector2.ZERO or camera_is_centered:
 		recenter()
 	else:
 		world_position += (size - surface_size) * 0.5
@@ -147,7 +148,8 @@ func recenter() -> void:
 	var width := float(state.data.size)
 	var base := minf((size.x - 38.0) / (width * FarmPaint.TILE.x + 225.0),
 		(size.y - 96.0) / (width * FarmPaint.TILE.y + 186.0))
-	scale_value = clampf(base, MIN_ZOOM, 1.26)
+	scale_value = clampf(base, _minimum_zoom(), 1.26)
+	camera_is_centered = true
 	var middle := FarmPaint.iso(Vector2.ONE * (width - 1.0) * 0.50)
 	world_position = Vector2(size.x * 0.5, size.y * 0.51 + 23) - middle * scale_value
 	_update_transform()
@@ -155,13 +157,18 @@ func recenter() -> void:
 func zoom(amount: float) -> void:
 	_zoom_at(amount, size * 0.5)
 
+func _minimum_zoom() -> float:
+	return .25 if OS.has_feature("android") and size.x < 650.0 else MIN_ZOOM
+
 func _zoom_at(amount: float, point: Vector2) -> void:
-	var updated := clampf(scale_value * amount, MIN_ZOOM, MAX_ZOOM)
+	camera_is_centered = false
+	var updated := clampf(scale_value * amount, _minimum_zoom(), MAX_ZOOM)
 	world_position = point - (point - world_position) * (updated / scale_value)
 	scale_value = updated
 	_update_transform()
 
 func _pan(delta: Vector2) -> void:
+	camera_is_centered = false
 	world_position += delta
 	_update_transform()
 

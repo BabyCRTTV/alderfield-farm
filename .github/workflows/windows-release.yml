@@ -39,7 +39,7 @@ jobs:
           $expected = '731980f9608d61333e5baf54a2ef17210acc7a538446c0cb9969f002aca1e953'
           if ((Get-FileHash $archive).Hash.ToLower() -ne $expected) { throw 'Godot editor checksum mismatch.' }
           Expand-Archive -Path $archive -DestinationPath $tools
-          python tools/fetch_windows_template.py (Join-Path $tools 'windows_release_x86_64.exe')
+          python tools/fetch_godot_template.py (Join-Path $tools 'windows_release_x86_64.exe')
           if ($LASTEXITCODE -ne 0) { throw 'Could not fetch the Windows template.' }
           "ALDERFIELD_TOOLS=$tools" >> $env:GITHUB_ENV
       - name: Export and package
