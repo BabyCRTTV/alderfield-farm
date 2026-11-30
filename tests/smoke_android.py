@@ -55,7 +55,7 @@ def main():
     apk, target = Path(sys.argv[1]), Path(sys.argv[2])
     target.mkdir(parents=True, exist_ok=True)
     try:
-        adb("shell", "wm", "size", "1080x2340")
+        adb("shell", "wm", "size", "880x1920")
         adb("shell", "wm", "density", "420")
         adb("shell", "cmd", "window", "user-rotation", "lock", "0")
         adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
@@ -80,7 +80,7 @@ def main():
             (1776, 1512, "unfolded"),
             (1920, 1200, "tablet-landscape"),
             (1200, 1920, "tablet-portrait"),
-            (2340, 1080, "cover-landscape"),
+            (1800, 832, "cover-landscape"),
         ]:
             resize(width, height)
             layout = report_when(

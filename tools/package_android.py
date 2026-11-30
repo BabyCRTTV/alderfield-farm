@@ -78,8 +78,12 @@ def verify(apk, sdk, env, abi, version):
     if f"native-code: '{abi}'" not in badging or "'android.permission.INTERNET'" in badging:
         raise RuntimeError("APK architecture or offline permissions did not match the preset.")
     with zipfile.ZipFile(apk) as archive:
-        if archive.testzip() is not None or not any(name.endswith(("catalog.json", ".pck", ".sparsepck")) for name in archive.namelist()):
-            raise RuntimeError("APK game data or ZIP checks failed.")
+        required = {
+            "assets/game-data/catalog.json", "assets/game-data/starter.json", "assets/VERSION",
+            "assets/third-party/Godot-LICENSE.txt", "assets/third-party/Godot-COPYRIGHT.txt",
+        }
+        if archive.testzip() is not None or not required.issubset(archive.namelist()):
+            raise RuntimeError("APK game data, license notices, or ZIP checks failed.")
     print("\n".join(line for line in badging.splitlines() if line.startswith(("package:", "sdkVersion:", "targetSdkVersion:", "launchable-activity:", "native-code:", "uses-permission:"))))
 
 
@@ -93,7 +97,7 @@ def build(args):
     with tempfile.TemporaryDirectory(prefix="alderfield-android-") as directory:
         temp = Path(directory)
         project = temp / "game"
-        shutil.copytree(ROOT, project, ignore=shutil.ignore_patterns(".git", ".godot", "dist", "docs", ".github", "tools", "third-party", "tests", "__pycache__"))
+        shutil.copytree(ROOT, project, ignore=shutil.ignore_patterns(".git", ".godot", "dist", "docs", ".github", "tools", "tests", "__pycache__"))
         configure_project(project, version, args.abi)
         if args.test_key:
             shutil.copy2(ROOT / "tests/android_probe.gd", project / "android_probe.gd")
